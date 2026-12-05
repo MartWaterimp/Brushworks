@@ -268,6 +268,10 @@ pub struct BrushworksApp {
     pub logo: Option<egui::TextureHandle>,
     pub thumbs: Vec<egui::TextureHandle>,
     pub thumbs_revision: u64,
+    /// When set, the app captures one frame to this path and quits. Used by
+    /// `brushworks --screenshot` to inspect the UI without a window server grab.
+    pub shot_path: Option<PathBuf>,
+    pub shot_frames: u32,
 }
 
 impl BrushworksApp {
@@ -319,6 +323,40 @@ impl BrushworksApp {
             logo: None,
             thumbs: Vec::new(),
             thumbs_revision: u64::MAX,
+            shot_path: None,
+            shot_frames: 0,
+        }
+    }
+
+    /// Ask the renderer for one frame, write it as a PNG, then close.
+    fn pump_screenshot(&mut self, ctx: &egui::Context) {
+        if self.shot_path.is_none() {
+            return;
+        }
+        self.shot_frames += 1;
+        ctx.request_repaint();
+
+        let shot = ctx.input(|i| {
+            i.events.iter().find_map(|event| match event {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        if let Some(image) = shot {
+            if let Some(path) = self.shot_path.take() {
+                let (w, h) = (image.width() as u32, image.height() as u32);
+                let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+                for px in &image.pixels {
+                    rgba.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]);
+                }
+                match image::save_buffer(&path, &rgba, w, h, image::ColorType::Rgba8) {
+                    Ok(()) => println!("wrote {} ({w}×{h})", path.display()),
+                    Err(e) => eprintln!("could not write {}: {e}", path.display()),
+                }
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if self.shot_frames == 3 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }
     }
 
@@ -1291,6 +1329,7 @@ impl eframe::App for BrushworksApp {
         }
 
         self.handle_shortcuts(ctx);
+        self.pump_screenshot(ctx);
 
         let menu_frame = egui::Frame::NONE
             .fill(self.skin.header)
@@ -1316,24 +1355,40 @@ impl eframe::App for BrushworksApp {
             .frame(status_frame)
             .show(ctx, |ui| ui::status_bar::show(self, ui));
 
-        let tools_frame = egui::Frame::NONE
-            .fill(self.skin.panel)
-            .inner_margin(egui::Margin::symmetric(3, 4));
+        // Left dock: the Tools window with the Colors window beneath it, sitting on
+        // the dock backdrop exactly as Paint.NET stacks those two windows.
+        let skin = self.skin;
+        let left_frame = egui::Frame::NONE
+            .fill(skin.window_bg)
+            .inner_margin(egui::Margin::same(0));
         egui::SidePanel::left("tools")
-            .exact_width(72.0)
+            .exact_width(186.0)
             .resizable(false)
-            .frame(tools_frame)
-            .show(ctx, |ui| ui::tools_panel::show(self, ui));
+            .frame(left_frame)
+            .show(ctx, |ui| {
+                ui.add_space(5.0);
+                theme::dock_window(ui, skin, 75.0, |ui| ui::tools_panel::show(self, ui));
+                if self.show_colors {
+                    theme::dock_window(ui, skin, 176.0, |ui| ui::colors_panel::show(self, ui));
+                }
+                let rect = ui.max_rect();
+                theme::panel_edge(ui, rect, skin, false);
+            });
 
         if self.show_layers {
             let layers_frame = egui::Frame::NONE
-                .fill(self.skin.panel)
+                .fill(skin.window_bg)
                 .inner_margin(egui::Margin::same(0));
             egui::SidePanel::right("layers")
-                .exact_width(240.0)
+                .exact_width(236.0)
                 .resizable(false)
                 .frame(layers_frame)
-                .show(ctx, |ui| ui::layers_panel::show(self, ui));
+                .show(ctx, |ui| {
+                    ui.add_space(5.0);
+                    theme::dock_window(ui, skin, 226.0, |ui| ui::layers_panel::show(self, ui));
+                    let rect = ui.max_rect();
+                    theme::panel_edge(ui, rect, skin, true);
+                });
         }
 
         let canvas_frame = egui::Frame::NONE.fill(self.skin.canvas_bg);
@@ -1341,9 +1396,6 @@ impl eframe::App for BrushworksApp {
             .frame(canvas_frame)
             .show(ctx, |ui| ui::canvas::show(self, ui));
 
-        if self.show_colors {
-            ui::colors_panel::show(self, ctx);
-        }
         ui::dialogs::show(self, ctx);
     }
 }

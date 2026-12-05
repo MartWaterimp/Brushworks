@@ -20,6 +20,7 @@ pub struct Skin {
     pub button_hover: Color32,
     pub button_active: Color32,
     pub canvas_bg: Color32,
+    pub ruler: Color32,
     pub selection: Color32,
 }
 
@@ -27,7 +28,7 @@ pub fn skin(dark: bool) -> Skin {
     if dark {
         Skin {
             dark,
-            window_bg: Color32::from_rgb(30, 30, 32),
+            window_bg: Color32::from_rgb(24, 24, 26),
             panel: Color32::from_rgb(40, 40, 43),
             panel_alt: Color32::from_rgb(48, 48, 52),
             header: Color32::from_rgb(35, 35, 38),
@@ -40,13 +41,14 @@ pub fn skin(dark: bool) -> Skin {
             button: Color32::from_rgb(58, 58, 62),
             button_hover: Color32::from_rgb(70, 70, 75),
             button_active: Color32::from_rgb(84, 84, 90),
-            canvas_bg: Color32::from_rgb(26, 26, 28),
+            canvas_bg: Color32::from_rgb(30, 30, 33),
+            ruler: Color32::from_rgb(38, 38, 41),
             selection: Color32::from_rgba_unmultiplied(10, 132, 255, 90),
         }
     } else {
         Skin {
             dark,
-            window_bg: Color32::from_rgb(236, 236, 238),
+            window_bg: Color32::from_rgb(228, 228, 230),
             panel: Color32::from_rgb(242, 242, 244),
             panel_alt: Color32::from_rgb(250, 250, 251),
             header: Color32::from_rgb(232, 232, 234),
@@ -59,7 +61,8 @@ pub fn skin(dark: bool) -> Skin {
             button: Color32::from_rgb(252, 252, 253),
             button_hover: Color32::from_rgb(246, 246, 248),
             button_active: Color32::from_rgb(226, 226, 229),
-            canvas_bg: Color32::from_rgb(158, 158, 160),
+            canvas_bg: Color32::from_rgb(150, 150, 152),
+            ruler: Color32::from_rgb(238, 238, 240),
             selection: Color32::from_rgba_unmultiplied(0, 122, 255, 90),
         }
     }
@@ -174,7 +177,73 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     ctx.set_style(style);
 }
 
+/// Paint.NET's panel caption: a short strip naming the panel, with a hairline
+/// underneath. Used for Tools, Colors and Layers.
+pub fn panel_title(ui: &mut egui::Ui, skin: Skin, title: &str) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 23.0), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, skin.header);
+    painter.text(
+        egui::Pos2::new(rect.left() + 8.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        title,
+        egui::FontId::proportional(11.5),
+        skin.text,
+    );
+    painter.hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0, skin.stroke_strong),
+    );
+}
+
+/// A bordered window inside a dock column, like Paint.NET's Tools, Colors and
+/// Layers windows. The column backdrop shows around the window.
+pub fn dock_window<R>(
+    ui: &mut egui::Ui,
+    skin: Skin,
+    width: f32,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let mut out = None;
+    egui::Frame::NONE
+        .fill(skin.panel)
+        .stroke(egui::Stroke::new(1.0, skin.stroke_strong))
+        .outer_margin(egui::Margin {
+            left: 5,
+            right: 0,
+            top: 0,
+            bottom: 0,
+        })
+        .inner_margin(egui::Margin::same(0))
+        .show(ui, |ui| {
+            ui.set_width(width);
+            ui.set_max_width(width);
+            out = Some(add(ui));
+        });
+    ui.add_space(5.0);
+    out.expect("dock_window content ran")
+}
+
+/// Horizontal hairline under a top panel (menu bar, tool options).
+pub fn panel_edge_h(ui: &egui::Ui, rect: egui::Rect, skin: Skin) {
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0, skin.stroke_strong),
+    );
+}
+
+/// Vertical hairline that separates a docked panel from the canvas.
+pub fn panel_edge(ui: &egui::Ui, rect: egui::Rect, skin: Skin, at_left: bool) {
+    let x = if at_left { rect.left() + 0.5 } else { rect.right() - 0.5 };
+    ui.painter()
+        .vline(x, rect.y_range(), egui::Stroke::new(1.0, skin.stroke_strong));
+}
+
 /// Small helper used by panels for the standard header strip.
+#[allow(dead_code)]
 pub fn header_frame(skin: Skin) -> egui::Frame {
     egui::Frame::NONE
         .fill(skin.header)

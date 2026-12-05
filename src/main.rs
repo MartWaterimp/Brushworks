@@ -27,6 +27,26 @@ fn main() -> eframe::Result<()> {
         std::process::exit(self_test());
     }
 
+    // `--screenshot out.png [document]` renders one frame headlessly and quits.
+    let mut shot: Option<std::path::PathBuf> = None;
+    let mut open: Option<std::path::PathBuf> = None;
+    if let Some(pos) = args.iter().position(|a| a == "--screenshot") {
+        match args.get(pos + 1) {
+            Some(path) => {
+                shot = Some(std::path::PathBuf::from(path));
+                if let Some(doc) = args.get(pos + 2) {
+                    open = Some(std::path::PathBuf::from(doc));
+                }
+            }
+            None => {
+                eprintln!("usage: brushworks --screenshot <out.png> [document]");
+                std::process::exit(2);
+            }
+        }
+    } else if let Some(doc) = args.iter().skip(1).find(|a| !a.starts_with('-')) {
+        open = Some(std::path::PathBuf::from(doc));
+    }
+
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1480.0, 940.0])
         .with_min_inner_size([980.0, 640.0])
@@ -42,7 +62,14 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Brushworks",
         options,
-        Box::new(|cc| Ok(Box::new(BrushworksApp::new(cc)))),
+        Box::new(move |cc| {
+            let mut app = BrushworksApp::new(cc);
+            if let Some(path) = open.clone() {
+                app.open_path(path);
+            }
+            app.shot_path = shot.clone();
+            Ok(Box::new(app))
+        }),
     )
 }
 

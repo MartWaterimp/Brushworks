@@ -9,6 +9,8 @@ system accent colour, light and dark appearance, real menus and panels).
 
 ![Brushworks icon](assets/appicon.png)
 
+![The Brushworks window: menu bar, tool options, tool strip and Colors docked left, a Paint.NET project on the canvas, Layers docked right, status bar underneath](docs/screenshot.png)
+
 ## What works in this beta
 
 * Layers: add, duplicate, delete, merge down, reorder, rename, opacity, visibility and

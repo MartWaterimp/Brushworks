@@ -56,6 +56,78 @@ fn triangle(p: &Painter, a: Pos2, b: Pos2, c: Pos2, color: Color32) {
     ));
 }
 
+#[derive(Clone, Copy)]
+pub enum LayerAction {
+    Add,
+    Duplicate,
+    Delete,
+    MergeDown,
+    Up,
+    Down,
+    Properties,
+}
+
+/// Small glyphs for the Layers action strip.
+pub fn draw_layer_action(p: &Painter, rect: Rect, action: LayerAction, color: Color32) {
+    let r = rect.shrink(rect.width() * 0.3);
+    let stroke = Stroke::new(1.3, color);
+    let pt = |x: f32, y: f32| Pos2::new(r.left() + x * r.width(), r.top() + y * r.height());
+    match action {
+        LayerAction::Add => {
+            p.line_segment([pt(0.0, 0.5), pt(1.0, 0.5)], stroke);
+            p.line_segment([pt(0.5, 0.0), pt(0.5, 1.0)], stroke);
+        }
+        LayerAction::Duplicate => {
+            p.rect_stroke(
+                Rect::from_min_max(pt(0.0, 0.0), pt(0.62, 0.62)),
+                1,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            p.rect_stroke(
+                Rect::from_min_max(pt(0.38, 0.38), pt(1.0, 1.0)),
+                1,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        LayerAction::Delete => {
+            p.line_segment([pt(0.1, 0.12), pt(0.9, 0.12)], stroke);
+            p.line_segment([pt(0.36, 0.0), pt(0.64, 0.0)], stroke);
+            p.rect_stroke(
+                Rect::from_min_max(pt(0.2, 0.12), pt(0.8, 1.0)),
+                1,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            p.line_segment([pt(0.42, 0.36), pt(0.42, 0.78)], Stroke::new(1.0, color));
+            p.line_segment([pt(0.58, 0.36), pt(0.58, 0.78)], Stroke::new(1.0, color));
+        }
+        LayerAction::MergeDown => {
+            p.line_segment([pt(0.5, 0.0), pt(0.5, 0.62)], stroke);
+            p.line_segment([pt(0.16, 0.34), pt(0.5, 0.68)], stroke);
+            p.line_segment([pt(0.84, 0.34), pt(0.5, 0.68)], stroke);
+            p.line_segment([pt(0.06, 0.96), pt(0.94, 0.96)], stroke);
+        }
+        LayerAction::Up => {
+            p.line_segment([pt(0.5, 1.0), pt(0.5, 0.24)], stroke);
+            p.line_segment([pt(0.14, 0.56), pt(0.5, 0.16)], stroke);
+            p.line_segment([pt(0.86, 0.56), pt(0.5, 0.16)], stroke);
+        }
+        LayerAction::Down => {
+            p.line_segment([pt(0.5, 0.0), pt(0.5, 0.76)], stroke);
+            p.line_segment([pt(0.14, 0.44), pt(0.5, 0.84)], stroke);
+            p.line_segment([pt(0.86, 0.44), pt(0.5, 0.84)], stroke);
+        }
+        LayerAction::Properties => {
+            for (y, knob) in [(0.16, 0.64), (0.5, 0.3), (0.84, 0.72)] {
+                p.line_segment([pt(0.0, y), pt(1.0, y)], Stroke::new(1.1, color));
+                p.circle_filled(pt(knob, y), 1.7, color);
+            }
+        }
+    }
+}
+
 pub fn draw_tool_icon(p: &Painter, rect: Rect, tool: Tool, color: Color32, accent: Color32) {
     let r = rect.shrink(rect.width() * 0.22);
     let pt = |x: f32, y: f32| Pos2::new(r.left() + x * r.width(), r.top() + y * r.height());

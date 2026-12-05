@@ -32,7 +32,8 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
     let inset = if app.view.rulers { RULER } else { 0.0 };
     let work = Rect::from_min_max(Pos2::new(rect.left() + inset, rect.top() + inset), rect.max);
     if app.view.fit {
-        app.view.fit_to(work, w, h);
+        // Leave a margin so the page reads as a sheet sitting on the workspace.
+        app.view.fit_to(work.shrink(14.0), w, h);
     }
 
     let zoom = app.view.zoom;
@@ -271,12 +272,17 @@ fn draw_rulers(
     painter.rect_filled(
         Rect::from_min_size(rect.min, Vec2::new(rect.width(), RULER)),
         0,
-        skin.header,
+        skin.ruler,
     );
     painter.rect_filled(
         Rect::from_min_size(rect.min, Vec2::new(RULER, rect.height())),
         0,
-        skin.header,
+        skin.ruler,
+    );
+    painter.rect_filled(
+        Rect::from_min_size(rect.min, Vec2::splat(RULER)),
+        0,
+        skin.ruler,
     );
     painter.line_segment(
         [

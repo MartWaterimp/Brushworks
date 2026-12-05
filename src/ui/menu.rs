@@ -29,6 +29,17 @@ fn disabled(ui: &mut egui::Ui, label: &str, shortcut: &str) {
 }
 
 pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
+    // Paint.NET's menu bar is plain text on the chrome, not a row of buttons.
+    let hover = app.skin.button_hover;
+    ui.style_mut().spacing.button_padding = egui::vec2(7.0, 3.0);
+    {
+        let widgets = &mut ui.style_mut().visuals.widgets;
+        widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+        widgets.inactive.bg_fill = egui::Color32::TRANSPARENT;
+        widgets.hovered.weak_bg_fill = hover;
+        widgets.open.weak_bg_fill = hover;
+    }
+
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 1.0;
 
@@ -180,7 +191,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
         });
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
+            ui.add_space(8.0);
             ui.label(
                 RichText::new(crate::version::short_line())
                     .size(11.0)
@@ -188,4 +199,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             );
         });
     });
+
+    let rect = ui.max_rect();
+    crate::theme::panel_edge_h(ui, rect, app.skin);
 }

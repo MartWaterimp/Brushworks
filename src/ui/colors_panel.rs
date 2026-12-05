@@ -1,46 +1,52 @@
-//! Floating Colors panel, anchored bottom-left like Paint.NET's default layout.
+//! Colors panel, docked below the tool palette as in Paint.NET's default layout.
 
-use eframe::egui::{self, Align2, Color32, CornerRadius, RichText, Sense, Vec2};
+use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Vec2};
 
 use crate::app::{BrushworksApp, ColorTarget};
+use crate::theme;
 
-pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
+const SWATCH: f32 = 17.0;
+const COLUMNS: usize = 8;
+
+pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
     let skin = app.skin;
-    egui::Window::new("Colors")
-        .anchor(Align2::LEFT_BOTTOM, Vec2::new(86.0, -34.0))
-        .resizable(false)
-        .collapsible(true)
-        .default_width(196.0)
-        .show(ctx, |ui| {
+    theme::panel_title(ui, skin, "Colors");
+
+    egui::Frame::NONE
+        .inner_margin(egui::Margin::symmetric(7, 6))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
+
             ui.horizontal(|ui| {
-                // Primary / secondary swatches.
-                let (rect, resp) = ui.allocate_exact_size(Vec2::new(52.0, 40.0), Sense::click());
-                let p = ui.painter();
+                // Primary over secondary, the pair Paint.NET keeps at the top.
+                let (rect, response) = ui.allocate_exact_size(Vec2::new(46.0, 38.0), Sense::click());
+                let painter = ui.painter();
+                let front = egui::Rect::from_min_size(rect.min, Vec2::splat(24.0));
                 let back = egui::Rect::from_min_size(
-                    rect.min + Vec2::new(14.0, 12.0),
-                    Vec2::new(26.0, 26.0),
+                    rect.min + Vec2::new(22.0, 14.0),
+                    Vec2::splat(24.0),
                 );
-                let front = egui::Rect::from_min_size(rect.min, Vec2::new(26.0, 26.0));
-                p.rect_filled(back, CornerRadius::same(4), app.secondary);
-                p.rect_stroke(
+                painter.rect_filled(back, CornerRadius::same(2), app.secondary);
+                painter.rect_stroke(
                     back,
-                    CornerRadius::same(4),
+                    CornerRadius::same(2),
                     egui::Stroke::new(1.0, skin.stroke_strong),
                     egui::StrokeKind::Inside,
                 );
-                p.rect_filled(front, CornerRadius::same(4), app.primary);
-                p.rect_stroke(
+                painter.rect_filled(front, CornerRadius::same(2), app.primary);
+                painter.rect_stroke(
                     front,
-                    CornerRadius::same(4),
+                    CornerRadius::same(2),
                     egui::Stroke::new(1.0, skin.stroke_strong),
                     egui::StrokeKind::Inside,
                 );
-                if resp.clicked() {
+                if response.clicked() {
                     app.open_color_picker(ColorTarget::Primary);
                 }
-                resp.on_hover_text("Primary colour");
+                response.on_hover_text("Primary colour — click to edit, X swaps");
 
                 ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
                     ui.label(
                         RichText::new(format!(
                             "#{:02X}{:02X}{:02X}",
@@ -48,48 +54,56 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
                             app.primary.g(),
                             app.primary.b()
                         ))
-                        .size(11.0)
+                        .size(10.5)
                         .monospace()
                         .color(skin.text_dim),
                     );
                     ui.horizontal(|ui| {
-                        if ui.small_button("Edit…").clicked() {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        if ui.add(egui::Button::new(RichText::new("Edit…").size(10.5))).clicked() {
                             app.open_color_picker(ColorTarget::Primary);
                         }
-                        if ui.small_button("Swap").clicked() {
+                        if ui.add(egui::Button::new(RichText::new("Swap").size(10.5))).clicked() {
                             app.swap_colors();
                         }
                     });
                 });
             });
 
-            ui.add_space(2.0);
-            let columns = 10;
-            let swatch = 16.0;
+            ui.add_space(3.0);
+
             let palette = app.palette.clone();
             egui::Grid::new("palette_grid")
-                .spacing(Vec2::new(2.0, 2.0))
+                .min_col_width(SWATCH)
+                .min_row_height(SWATCH)
+                .spacing(Vec2::new(3.0, 3.0))
                 .show(ui, |ui| {
                     for (i, color) in palette.iter().enumerate() {
-                        let (rect, resp) =
-                            ui.allocate_exact_size(Vec2::splat(swatch), Sense::click());
-                        ui.painter().rect_filled(rect, CornerRadius::same(3), *color);
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::splat(SWATCH), Sense::click());
+                        let selected = *color == app.primary;
+                        ui.painter().rect_filled(rect, CornerRadius::same(2), *color);
                         ui.painter().rect_stroke(
                             rect,
-                            CornerRadius::same(3),
-                            egui::Stroke::new(1.0, skin.stroke),
+                            CornerRadius::same(2),
+                            egui::Stroke::new(
+                                if selected { 2.0 } else { 1.0 },
+                                if selected { skin.accent } else { skin.stroke_strong },
+                            ),
                             egui::StrokeKind::Inside,
                         );
-                        if resp.clicked() {
+                        if response.clicked() {
                             app.primary = *color;
+                        } else if response.secondary_clicked() {
+                            app.secondary = *color;
                         }
-                        resp.on_hover_text(format!(
-                            "#{:02X}{:02X}{:02X}",
+                        response.on_hover_text(format!(
+                            "#{:02X}{:02X}{:02X}\nclick: primary · right-click: secondary",
                             color.r(),
                             color.g(),
                             color.b()
                         ));
-                        if (i + 1) % columns == 0 {
+                        if (i + 1) % COLUMNS == 0 {
                             ui.end_row();
                         }
                     }
@@ -97,4 +111,5 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
 
             let _ = Color32::WHITE;
         });
+
 }

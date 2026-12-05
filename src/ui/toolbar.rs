@@ -6,6 +6,13 @@ use crate::tools::{FillStyle, Tool};
 
 pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
     let skin = app.skin;
+    ui.spacing_mut().slider_width = 108.0;
+    ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
+    let sep = |ui: &mut egui::Ui| {
+        ui.add_space(2.0);
+        ui.separator();
+        ui.add_space(2.0);
+    };
     ui.horizontal_centered(|ui| {
         ui.label(
             RichText::new(app.tool.label())
@@ -17,6 +24,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
         ui.separator();
 
         if app.tool.uses_brush_size() {
+            sep(ui);
             ui.label("Size");
             ui.add(
                 egui::DragValue::new(&mut app.opts.size)
@@ -30,6 +38,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             app.tool,
             Tool::Brush | Tool::Eraser | Tool::CloneStamp
         ) {
+            sep(ui);
             ui.label("Hardness");
             ui.add(
                 egui::Slider::new(&mut app.opts.hardness, 0.0..=1.0)
@@ -39,6 +48,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
         }
 
         if app.tool.uses_tolerance() {
+            sep(ui);
             ui.label("Tolerance");
             ui.add(
                 egui::DragValue::new(&mut app.opts.tolerance)
@@ -49,6 +59,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
         }
 
         if app.tool.is_shape() {
+            sep(ui);
             ui.label("Fill");
             egui::ComboBox::from_id_salt("fill_style")
                 .width(118.0)
@@ -72,6 +83,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
                 | Tool::MagicWand
                 | Tool::Gradient
         ) {
+            sep(ui);
             ui.checkbox(&mut app.opts.antialias, "Antialiasing");
         }
 
@@ -124,4 +136,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             resp.on_hover_text("Primary and secondary colours — click to edit");
         });
     });
+
+    let rect = ui.max_rect();
+    crate::theme::panel_edge_h(ui, rect, skin);
 }
