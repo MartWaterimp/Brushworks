@@ -1,0 +1,9 @@
+pub mod canvas;
+pub mod colors_panel;
+pub mod dialogs;
+pub mod icons;
+pub mod layers_panel;
+pub mod menu;
+pub mod status_bar;
+pub mod toolbar;
+pub mod tools_panel;
