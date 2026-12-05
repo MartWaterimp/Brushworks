@@ -32,13 +32,16 @@ Not in this beta: text, recolor and freeform-shape tools; .pdn export; PSD.
 Requires a Rust toolchain (1.88+) and the macOS command line tools.
 
 ```sh
-cargo run --release          # run from the terminal
-scripts/bundle.sh            # build dist/Brushworks.app, bumping the build number
-cargo test                   # model, painting and format tests
-cargo run -- --build-info    # print the exact build for a bug report
+cargo run --release           # run from the terminal
+scripts/bundle.sh             # build dist/Brushworks.app, bumping the build number
+scripts/bundle.sh --install   # …and copy it to /Applications
+cargo test                    # model, painting and format tests
+cargo run -- --build-info     # print the exact build for a bug report
 ```
 
-`scripts/bundle.sh --no-bump` keeps the current build number.
+`scripts/bundle.sh --no-bump` keeps the current build number. The bundle is built
+into `dist/`, so run `--install` (or drag it to Applications yourself) before you
+expect to find Brushworks in Launchpad or Spotlight.
 
 ## Build numbers
 

@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # Build Brushworks.app from the current sources.
-#   scripts/bundle.sh            bump the build number, build, bundle
-#   scripts/bundle.sh --no-bump  bundle with the current build number
+#   scripts/bundle.sh             bump the build number, build, bundle into dist/
+#   scripts/bundle.sh --no-bump   bundle with the current build number
+#   scripts/bundle.sh --install   also copy the bundle into /Applications
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"/..
 
-if [ "${1:-}" != "--no-bump" ]; then
+BUMP=1
+INSTALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --no-bump) BUMP=0 ;;
+    --install) INSTALL=1 ;;
+    *) echo "unknown option: $arg" >&2; exit 1 ;;
+  esac
+done
+
+if [ "$BUMP" = 1 ]; then
   scripts/bump-build.sh
 fi
 
@@ -74,3 +85,10 @@ PLIST
 
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $APP (build $build)"
+
+if [ "$INSTALL" = 1 ]; then
+  ditto "$APP" /Applications/Brushworks.app
+  lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  [ -x "$lsregister" ] && "$lsregister" -f /Applications/Brushworks.app || true
+  echo "Installed /Applications/Brushworks.app (build $build)"
+fi
