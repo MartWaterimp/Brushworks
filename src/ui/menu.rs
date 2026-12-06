@@ -115,6 +115,10 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             if ui.checkbox(&mut layers, "Layers Panel").changed() {
                 app.show_layers = layers;
             }
+            let mut history = app.show_history;
+            if ui.checkbox(&mut history, "History Panel").changed() {
+                app.show_history = history;
+            }
             ui.separator();
             let mut dark = app.skin.dark;
             if ui
@@ -179,6 +183,10 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             let mut layers = app.show_layers;
             if ui.checkbox(&mut layers, "Layers").changed() {
                 app.show_layers = layers;
+            }
+            let mut history = app.show_history;
+            if ui.checkbox(&mut history, "History").changed() {
+                app.show_history = history;
             }
         });
 

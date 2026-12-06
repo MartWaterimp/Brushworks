@@ -67,6 +67,12 @@ fn main() -> eframe::Result<()> {
             if let Some(path) = open.clone() {
                 app.open_path(path);
             }
+            // BW_SHOT_DEMO makes a couple of edits first, so a capture can show
+            // panels that are empty on a fresh document (History, chiefly).
+            if std::env::var("BW_SHOT_DEMO").is_ok() {
+                app.cmd(&cc.egui_ctx, brushworks::app::Cmd::AddLayer);
+                app.cmd(&cc.egui_ctx, brushworks::app::Cmd::AddLayer);
+            }
             app.shot_path = shot.clone();
             Ok(Box::new(app))
         }),

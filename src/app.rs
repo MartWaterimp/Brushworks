@@ -256,6 +256,7 @@ pub struct BrushworksApp {
     pub skin: Skin,
     pub show_colors: bool,
     pub show_layers: bool,
+    pub show_history: bool,
     pub palette: Vec<Color32>,
     pub clipboard: Option<Clip>,
     pub clone_anchor: Option<Pos2>,
@@ -302,6 +303,7 @@ impl BrushworksApp {
             skin,
             show_colors: true,
             show_layers: true,
+            show_history: true,
             palette: DEFAULT_PALETTE
                 .iter()
                 .map(|v| {
@@ -944,6 +946,17 @@ impl BrushworksApp {
         }
     }
 
+    /// Jump to the state after `target` edits, from the History panel.
+    pub fn jump_history(&mut self, target: usize) {
+        if let Some(snapshot) = self
+            .history
+            .jump_to(target, &self.doc.stack, &self.selection)
+        {
+            self.status = format!("History: {}", snapshot.label);
+            self.restore(snapshot);
+        }
+    }
+
     fn restore(&mut self, snapshot: crate::history::Snapshot) {
         let (w, h) = (snapshot.stack.width, snapshot.stack.height);
         self.doc.stack = snapshot.stack;
@@ -1367,25 +1380,41 @@ impl eframe::App for BrushworksApp {
             .frame(left_frame)
             .show(ctx, |ui| {
                 ui.add_space(5.0);
-                theme::dock_window(ui, skin, 75.0, |ui| ui::tools_panel::show(self, ui));
+                theme::dock_window(ui, skin, 75.0, None, |ui| ui::tools_panel::show(self, ui));
                 if self.show_colors {
-                    theme::dock_window(ui, skin, 176.0, |ui| ui::colors_panel::show(self, ui));
+                    theme::dock_window(ui, skin, 176.0, None, |ui| ui::colors_panel::show(self, ui));
                 }
                 let rect = ui.max_rect();
                 theme::panel_edge(ui, rect, skin, false);
             });
 
-        if self.show_layers {
-            let layers_frame = egui::Frame::NONE
+        // Right dock: Layers above History, the way Paint.NET stacks them.
+        if self.show_layers || self.show_history {
+            let right_frame = egui::Frame::NONE
                 .fill(skin.window_bg)
                 .inner_margin(egui::Margin::same(0));
             egui::SidePanel::right("layers")
                 .exact_width(236.0)
                 .resizable(false)
-                .frame(layers_frame)
+                .frame(right_frame)
                 .show(ctx, |ui| {
                     ui.add_space(5.0);
-                    theme::dock_window(ui, skin, 226.0, |ui| ui::layers_panel::show(self, ui));
+                    let total = ui.available_height();
+                    if self.show_layers {
+                        let height = if self.show_history {
+                            (total * 0.56).clamp(230.0, 620.0)
+                        } else {
+                            total - 5.0
+                        };
+                        theme::dock_window(ui, skin, 226.0, Some(height), |ui| {
+                            ui::layers_panel::show(self, ui)
+                        });
+                    }
+                    if self.show_history {
+                        theme::dock_window(ui, skin, 226.0, None, |ui| {
+                            ui::history_panel::show(self, ui)
+                        });
+                    }
                     let rect = ui.max_rect();
                     theme::panel_edge(ui, rect, skin, true);
                 });

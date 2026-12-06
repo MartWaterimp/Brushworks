@@ -204,6 +204,7 @@ pub fn dock_window<R>(
     ui: &mut egui::Ui,
     skin: Skin,
     width: f32,
+    height: Option<f32>,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     let mut out = None;
@@ -220,6 +221,10 @@ pub fn dock_window<R>(
         .show(ui, |ui| {
             ui.set_width(width);
             ui.set_max_width(width);
+            if let Some(height) = height {
+                ui.set_height(height);
+                ui.set_max_height(height);
+            }
             out = Some(add(ui));
         });
     ui.add_space(5.0);

@@ -1,9 +1,9 @@
 # Brushworks
 
 A true Paint.NET alternative for macOS, written in Rust. Same layout philosophy —
-menu bar, tool strip on the left, tool options above the canvas, Layers on the right,
-Colors bottom-left, status bar underneath — with a native macOS look (SF system font,
-system accent colour, light and dark appearance, real menus and panels).
+menu bar, tool strip on the left, tool options above the canvas, Layers and History on
+the right, Colors bottom-left, status bar underneath — with a native macOS look (SF
+system font, system accent colour, light and dark appearance, real menus and panels).
 
 **v0.1 beta** · build number in the status bar and in About.
 
@@ -19,8 +19,10 @@ system accent colour, light and dark appearance, real menus and panels).
   zoom, pan, paint bucket, linear gradient, paintbrush, eraser, pencil, colour picker,
   clone stamp, line, rectangle and ellipse (outline / filled).
 * Selection masks clip every paint operation; marching ants, rulers, pixel grid.
-* Undo/redo, cut/copy/paste, crop to selection, resize image, canvas size, flips,
-  90°/180° rotation, flatten.
+* Undo/redo, plus a History window listing every step — click any step to rewind to
+  it or re-apply forward.
+* Cut/copy/paste, crop to selection, resize image, canvas size, flips, 90°/180°
+  rotation, flatten.
 * Adjustments: invert colours, black and white, brightness/contrast.
   Effects: gaussian blur, sharpen.
 * Files: **.bwp** projects (layered, zlib-compressed), **.pdn** import (Paint.NET

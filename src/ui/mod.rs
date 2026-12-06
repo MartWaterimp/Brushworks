@@ -1,6 +1,7 @@
 pub mod canvas;
 pub mod colors_panel;
 pub mod dialogs;
+pub mod history_panel;
 pub mod icons;
 pub mod layers_panel;
 pub mod menu;
