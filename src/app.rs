@@ -345,6 +345,7 @@ pub struct BrushworksApp {
     /// When set, the app captures one frame to this path and quits. Used by
     /// `brushworks --screenshot` to inspect the UI without a window server grab.
     pub shot_path: Option<PathBuf>,
+
     pub shot_frames: u32,
 }
 
@@ -446,6 +447,7 @@ impl BrushworksApp {
             thumbs: Vec::new(),
             thumbs_revision: u64::MAX,
             shot_path: None,
+
             shot_frames: 0,
         }
     }
@@ -466,15 +468,7 @@ impl BrushworksApp {
         });
         if let Some(image) = shot {
             if let Some(path) = self.shot_path.take() {
-                let (w, h) = (image.width() as u32, image.height() as u32);
-                let mut rgba = Vec::with_capacity((w * h * 4) as usize);
-                for px in &image.pixels {
-                    rgba.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]);
-                }
-                match image::save_buffer(&path, &rgba, w, h, image::ColorType::Rgba8) {
-                    Ok(()) => println!("wrote {} ({w}×{h})", path.display()),
-                    Err(e) => eprintln!("could not write {}: {e}", path.display()),
-                }
+                save_capture(&path, &image);
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         } else if self.shot_frames == 3 {
@@ -1067,7 +1061,7 @@ impl BrushworksApp {
     }
 
     /// While a shortcut is being recorded in Settings, take the next key press.
-    fn pump_binding_capture(&mut self, ctx: &egui::Context) {
+    pub(crate) fn pump_binding_capture(&mut self, ctx: &egui::Context) {
         let Some(action) = self.recording else {
             return;
         };
@@ -1234,7 +1228,7 @@ impl BrushworksApp {
             Cmd::ToggleHistory => self.show_history = !self.show_history,
             Cmd::Settings => {
                 self.welcome = false;
-                self.settings_open = true;
+                self.settings_open = !self.settings_open;
                 self.recording = None;
             }
             Cmd::ToggleDark => {
@@ -1649,6 +1643,19 @@ impl eframe::App for BrushworksApp {
         }
         ui::welcome::show(self, ctx);
         ui::settings::show(self, ctx);
+    }
+}
+
+/// Write a rendered frame to `path` as PNG.
+pub fn save_capture(path: &std::path::Path, image: &egui::ColorImage) {
+    let (w, h) = (image.width() as u32, image.height() as u32);
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for px in &image.pixels {
+        rgba.extend_from_slice(&[px.r(), px.g(), px.b(), px.a()]);
+    }
+    match image::save_buffer(path, &rgba, w, h, image::ColorType::Rgba8) {
+        Ok(()) => println!("wrote {} ({w}×{h})", path.display()),
+        Err(e) => eprintln!("could not write {}: {e}", path.display()),
     }
 }
 

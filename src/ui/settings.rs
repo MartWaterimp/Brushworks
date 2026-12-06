@@ -1,33 +1,63 @@
-//! Settings window. Currently the keyboard shortcuts, which are editable and
-//! saved as soon as they change.
+//! Settings, in a window of its own. eframe opens a real second macOS window for
+//! it, with the standard title bar, so it can be moved, resized and closed like
+//! any other window.
 
-use eframe::egui::{self, Align2, RichText, Vec2};
+use eframe::egui::{self, RichText, Vec2};
 
 use crate::app::BrushworksApp;
 use crate::keymap::Action;
+
+/// Stable id of the Settings window, so reopening it reuses the same one.
+fn viewport_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("brushworks_settings")
+}
 
 pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
     if !app.settings_open {
         return;
     }
-    let skin = app.skin;
-    let mut open = true;
 
-    egui::Window::new("Settings")
-        .open(&mut open)
-        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-        .collapsible(false)
-        .resizable(false)
-        .fade_in(false)
-        .show(ctx, |ui| {
-            ui.set_width(440.0);
+    let builder = egui::ViewportBuilder::default()
+        .with_title("Settings")
+        .with_inner_size([560.0, 660.0])
+        .with_min_inner_size([440.0, 360.0])
+        .with_resizable(true);
+
+    ctx.show_viewport_immediate(viewport_id(), builder, |vctx, _class| {
+        // Closing the window, or pressing Esc outside a recording, dismisses it.
+        let escape = vctx.input(|i| i.key_pressed(egui::Key::Escape));
+        if vctx.input(|i| i.viewport().close_requested())
+            || (escape && app.recording.is_none())
+        {
+            app.settings_open = false;
+            app.recording = None;
+            return;
+        }
+
+        // Keys pressed here are recorded here: this window has its own input.
+        app.pump_binding_capture(vctx);
+
+        let frame = egui::Frame::NONE
+            .fill(app.skin.window_bg)
+            .inner_margin(egui::Margin::symmetric(16, 12));
+        egui::CentralPanel::default().frame(frame).show(vctx, |ui| {
+            body(app, ui);
+        });
+    });
+}
+
+fn body(app: &mut BrushworksApp, ui: &mut egui::Ui) {
+    let skin = app.skin;
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
             ui.label(
                 RichText::new("KEYBOARD SHORTCUTS")
                     .size(10.0)
                     .strong()
                     .color(skin.text_dim),
             );
-            ui.add_space(6.0);
+            ui.add_space(8.0);
 
             egui::Grid::new("keymap_grid")
                 .num_columns(3)
@@ -35,7 +65,7 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
                 .show(ui, |ui| {
                     for action in Action::ALL {
                         ui.add_sized(
-                            [156.0, 18.0],
+                            [190.0, 18.0],
                             egui::Label::new(RichText::new(action.label()).size(11.5)),
                         );
 
@@ -49,7 +79,7 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
                                 .unwrap_or_else(|| "Unassigned".to_string())
                         };
                         let button = egui::Button::new(RichText::new(text).size(11.5).monospace())
-                            .min_size(Vec2::new(116.0, 20.0));
+                            .min_size(Vec2::new(120.0, 20.0));
                         if ui
                             .add(button)
                             .on_hover_text("Click, then press the new shortcut")
@@ -72,8 +102,9 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
                     }
                 });
 
-            ui.add_space(10.0);
+            ui.add_space(12.0);
             ui.separator();
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
                 if ui.button("Reset to Defaults").clicked() {
                     app.keymap.reset();
@@ -89,10 +120,12 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
                     );
                 }
             });
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("Shortcuts are saved to keymap.conf in Application Support.")
+                    .size(10.0)
+                    .color(skin.text_dim),
+            );
         });
-
-    if !open {
-        app.settings_open = false;
-        app.recording = None;
-    }
 }
+

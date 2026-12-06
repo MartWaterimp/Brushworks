@@ -35,7 +35,8 @@ and dropped back with a double-click.
 
 * Colors window: Paint.NET's colour wheel with a brightness bar beneath it, the
   primary/secondary pair with its hex value, and a 40-swatch palette.
-* Settings (⌘,): rebind, clear or reset every keyboard shortcut. Changes are saved
+* Settings (⌘,): a window of its own — move, resize or close it like any other —
+  to rebind, clear or reset every keyboard shortcut. Changes are saved
   to `~/Library/Application Support/Brushworks/keymap.conf` and applied to the menu
   bar immediately.
 
