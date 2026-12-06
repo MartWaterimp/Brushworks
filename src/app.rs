@@ -238,6 +238,65 @@ pub enum PendingAction {
     Quit,
 }
 
+/// The four utility windows Paint.NET stacks in its side columns. Each can be
+/// pulled out of the dock by its caption and lives on as a floating window.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DockPanel {
+    Tools,
+    Colors,
+    Layers,
+    History,
+}
+
+impl DockPanel {
+    pub const ALL: [DockPanel; 4] = [
+        DockPanel::Tools,
+        DockPanel::Colors,
+        DockPanel::Layers,
+        DockPanel::History,
+    ];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DockPanel::Tools => "Tools",
+            DockPanel::Colors => "Colors",
+            DockPanel::Layers => "Layers",
+            DockPanel::History => "History",
+        }
+    }
+
+    /// Width the window has in the dock, which its floating copy keeps.
+    pub fn width(self) -> f32 {
+        match self {
+            DockPanel::Tools => 75.0,
+            DockPanel::Colors => 176.0,
+            DockPanel::Layers | DockPanel::History => 226.0,
+        }
+    }
+
+    /// Height of the floating copy; `None` lets the window size itself.
+    pub fn float_height(self) -> Option<f32> {
+        match self {
+            DockPanel::Tools | DockPanel::Colors => None,
+            DockPanel::Layers => Some(320.0),
+            DockPanel::History => Some(240.0),
+        }
+    }
+
+    pub fn shown(self, app: &BrushworksApp) -> bool {
+        match self {
+            DockPanel::Tools => true,
+            DockPanel::Colors => app.show_colors,
+            DockPanel::Layers => app.show_layers,
+            DockPanel::History => app.show_history,
+        }
+    }
+}
+
 pub struct BrushworksApp {
     pub doc: Document,
     pub selection: Selection,
@@ -259,6 +318,13 @@ pub struct BrushworksApp {
     pub show_colors: bool,
     pub show_layers: bool,
     pub show_history: bool,
+    /// Positions of the panels that have been dragged out of their dock column.
+    pub floated: [Option<Pos2>; 4],
+    /// Hue/saturation/value shown by the Colors wheel. Kept separately so an
+    /// achromatic primary colour does not erase the wheel's hue.
+    pub hsv: (f32, f32, f32),
+    /// The primary colour last mirrored into `hsv`.
+    pub hsv_rgb: Color32,
     pub welcome: bool,
     pub settings_open: bool,
     pub recording: Option<crate::keymap::Action>,
@@ -283,6 +349,43 @@ pub struct BrushworksApp {
 }
 
 impl BrushworksApp {
+    pub fn is_floating(&self, panel: DockPanel) -> bool {
+        self.floated[panel.index()].is_some()
+    }
+
+    pub fn float_panel(&mut self, panel: DockPanel, pos: Pos2) {
+        self.floated[panel.index()] = Some(pos);
+    }
+
+    pub fn move_panel(&mut self, panel: DockPanel, delta: Vec2) {
+        if let Some(pos) = self.floated[panel.index()].as_mut() {
+            *pos += delta;
+        }
+    }
+
+    pub fn dock_panel(&mut self, panel: DockPanel) {
+        self.floated[panel.index()] = None;
+    }
+
+    /// Mirror the primary colour into the wheel's hue/saturation/value.
+    pub fn sync_primary_hsv(&mut self) {
+        if self.hsv_rgb == self.primary {
+            return;
+        }
+        let (hue, sat, value) = rgb_to_hsv(self.primary.r(), self.primary.g(), self.primary.b());
+        // A grey has no hue of its own; keep the wheel where the user left it.
+        self.hsv = (if sat <= 0.001 { self.hsv.0 } else { hue }, sat, value);
+        self.hsv_rgb = self.primary;
+    }
+
+    /// Set the primary colour from the wheel and its brightness bar.
+    pub fn set_primary_hsv(&mut self, hue: f32, sat: f32, value: f32) {
+        self.hsv = (hue.rem_euclid(360.0), sat.clamp(0.0, 1.0), value.clamp(0.0, 1.0));
+        let (r, g, b) = hsv_to_rgb(self.hsv.0, self.hsv.1, self.hsv.2);
+        self.primary = Color32::from_rgb(r, g, b);
+        self.hsv_rgb = self.primary;
+    }
+
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let keymap = crate::keymap::Keymap::load();
         let native = crate::native_menu::install(&keymap);
@@ -313,6 +416,9 @@ impl BrushworksApp {
             show_colors: true,
             show_layers: true,
             show_history: true,
+            floated: [None; 4],
+            hsv: (0.0, 0.0, 0.0),
+            hsv_rgb: Color32::from_rgb(0, 0, 0),
             welcome: true,
             settings_open: false,
             recording: None,
@@ -1437,27 +1543,45 @@ impl eframe::App for BrushworksApp {
             .show(ctx, |ui| ui::status_bar::show(self, ui));
 
         // Left dock: the Tools window with the Colors window beneath it, sitting on
-        // the dock backdrop exactly as Paint.NET stacks those two windows.
+        // the dock backdrop exactly as Paint.NET stacks those two windows. A window
+        // dragged out by its caption is drawn floating instead.
         let skin = self.skin;
-        let left_frame = egui::Frame::NONE
-            .fill(skin.window_bg)
-            .inner_margin(egui::Margin::same(0));
-        egui::SidePanel::left("tools")
-            .exact_width(186.0)
-            .resizable(false)
-            .frame(left_frame)
-            .show(ctx, |ui| {
-                ui.add_space(5.0);
-                theme::dock_window(ui, skin, 75.0, None, |ui| ui::tools_panel::show(self, ui));
-                if self.show_colors {
-                    theme::dock_window(ui, skin, 176.0, None, |ui| ui::colors_panel::show(self, ui));
-                }
-                let rect = ui.max_rect();
-                theme::panel_edge(ui, rect, skin, false);
-            });
+        let tools_docked = !self.is_floating(DockPanel::Tools);
+        let colors_docked = self.show_colors && !self.is_floating(DockPanel::Colors);
+        if tools_docked || colors_docked {
+            let left_frame = egui::Frame::NONE
+                .fill(skin.window_bg)
+                .inner_margin(egui::Margin::same(0));
+            egui::SidePanel::left("tools")
+                .exact_width(186.0)
+                .resizable(false)
+                .frame(left_frame)
+                .show(ctx, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("left_dock")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.add_space(5.0);
+                            if tools_docked {
+                                theme::dock_window(ui, skin, 75.0, None, |ui| {
+                                    ui::tools_panel::show(self, ui)
+                                });
+                            }
+                            if colors_docked {
+                                theme::dock_window(ui, skin, 176.0, None, |ui| {
+                                    ui::colors_panel::show(self, ui)
+                                });
+                            }
+                        });
+                    let rect = ui.max_rect();
+                    theme::panel_edge(ui, rect, skin, false);
+                });
+        }
 
         // Right dock: Layers above History, the way Paint.NET stacks them.
-        if self.show_layers || self.show_history {
+        let layers_docked = self.show_layers && !self.is_floating(DockPanel::Layers);
+        let history_docked = self.show_history && !self.is_floating(DockPanel::History);
+        if layers_docked || history_docked {
             let right_frame = egui::Frame::NONE
                 .fill(skin.window_bg)
                 .inner_margin(egui::Margin::same(0));
@@ -1468,8 +1592,8 @@ impl eframe::App for BrushworksApp {
                 .show(ctx, |ui| {
                     ui.add_space(5.0);
                     let total = ui.available_height();
-                    if self.show_layers {
-                        let height = if self.show_history {
+                    if layers_docked {
+                        let height = if history_docked {
                             (total * 0.56).clamp(230.0, 620.0)
                         } else {
                             total - 5.0
@@ -1478,7 +1602,7 @@ impl eframe::App for BrushworksApp {
                             ui::layers_panel::show(self, ui)
                         });
                     }
-                    if self.show_history {
+                    if history_docked {
                         let height = (ui.available_height() - 5.0).max(140.0);
                         theme::dock_window(ui, skin, 226.0, Some(height), |ui| {
                             ui::history_panel::show(self, ui)
@@ -1493,6 +1617,31 @@ impl eframe::App for BrushworksApp {
         egui::CentralPanel::default()
             .frame(canvas_frame)
             .show(ctx, |ui| ui::canvas::show(self, ui));
+
+        // Dock windows that have been dragged out of their column.
+        for panel in DockPanel::ALL {
+            if !panel.shown(self) {
+                continue;
+            }
+            let Some(pos) = self.floated[panel.index()] else {
+                continue;
+            };
+            let frame = egui::Frame::window(&ctx.style())
+                .fill(self.skin.panel)
+                .inner_margin(egui::Margin::same(0));
+            egui::Area::new(egui::Id::new(("floating_dock", panel.index())))
+                .fixed_pos(pos)
+                .order(egui::Order::Middle)
+                .show(ctx, |ui| {
+                    frame.show(ui, |ui| {
+                        ui.set_width(panel.width());
+                        if let Some(height) = panel.float_height() {
+                            ui.set_height(height);
+                        }
+                        ui::dock::content(self, ui, panel);
+                    });
+                });
+        }
 
         ui::dialogs::show(self, ctx);
         if self.welcome && !matches!(self.dialog, Dialog::None) {

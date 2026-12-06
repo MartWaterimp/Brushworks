@@ -2,16 +2,14 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Sense, Vec2};
 
-use crate::app::BrushworksApp;
-use crate::theme;
+use crate::app::{BrushworksApp, DockPanel};
 use crate::tools::Tool;
 use crate::ui::icons;
 
 const BUTTON: f32 = 30.0;
 
 pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
-    let skin = app.skin;
-    theme::panel_title(ui, skin, "Tools");
+    crate::ui::dock::title(app, ui, DockPanel::Tools, false);
 
     egui::Frame::NONE
         .inner_margin(egui::Margin {

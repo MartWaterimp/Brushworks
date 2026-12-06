@@ -5,7 +5,9 @@ menu bar, tool strip on the left, tool options above the canvas, Layers and Hist
 the right, Colors bottom-left, status bar underneath — with a native macOS look (SF
 system font, system accent colour, light and dark appearance, real menus and panels).
 The macOS menu bar carries the same commands, a start screen offers New, Open and
-Settings on launch, and every shortcut can be rebound in Settings (⌘,).
+Settings on launch, and every shortcut can be rebound in Settings (⌘,). The Tools,
+Colors, Layers and History windows can be dragged out of the dock by their caption
+and dropped back with a double-click.
 
 **v0.1 beta** · build number in the status bar and in About.
 
@@ -31,6 +33,8 @@ Settings on launch, and every shortcut can be rebound in Settings (⌘,).
   3.x–5.x including gzip/raw streams and deferred BGRA chunks), and PNG/JPEG/GIF/BMP/
   TIFF/WebP import plus PNG/JPEG/TIFF/BMP/WebP export.
 
+* Colors window: Paint.NET's colour wheel with a brightness bar beneath it, the
+  primary/secondary pair with its hex value, and a 40-swatch palette.
 * Settings (⌘,): rebind, clear or reset every keyboard shortcut. Changes are saved
   to `~/Library/Application Support/Brushworks/keymap.conf` and applied to the menu
   bar immediately.
@@ -77,6 +81,7 @@ src/paint.rs      brushes, flood fill, wand, gradient, shapes, adjustments, blur
 src/ops.rs        resize, canvas size, crop, flip, rotate, merge, flatten, thumbnails
 src/formats/      .bwp, .pdn (+ NRBF reader), raster import/export
 src/ui/           menus, tool options, tool palette, canvas, layers, colours, dialogs
+src/ui/dock.rs    utility-window captions, dragging them out to float
 src/theme.rs      macOS appearance and system font
 src/keymap.rs     shortcuts, their defaults and the saved bindings
 src/native_menu.rs the macOS menu bar (muda)

@@ -177,27 +177,6 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     ctx.set_style(style);
 }
 
-/// Paint.NET's panel caption: a short strip naming the panel, with a hairline
-/// underneath. Used for Tools, Colors and Layers.
-pub fn panel_title(ui: &mut egui::Ui, skin: Skin, title: &str) {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 23.0), egui::Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect, 0.0, skin.header);
-    painter.text(
-        egui::Pos2::new(rect.left() + 8.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        title,
-        egui::FontId::proportional(11.5),
-        skin.text,
-    );
-    painter.hline(
-        rect.x_range(),
-        rect.bottom() - 0.5,
-        egui::Stroke::new(1.0, skin.stroke_strong),
-    );
-}
-
 /// A bordered window inside a dock column, like Paint.NET's Tools, Colors and
 /// Layers windows. The column backdrop shows around the window.
 pub fn dock_window<R>(
@@ -231,56 +210,7 @@ pub fn dock_window<R>(
     out.expect("dock_window content ran")
 }
 
-/// Panel caption with a close box on the right, as Paint.NET's utility windows
-/// have. Returns true when the close box was clicked.
-pub fn panel_title_closable(ui: &mut egui::Ui, skin: Skin, title: &str) -> bool {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 23.0), egui::Sense::hover());
-    let button = egui::Rect::from_center_size(
-        egui::Pos2::new(rect.right() - 13.0, rect.center().y),
-        egui::vec2(18.0, 17.0),
-    );
-    let response = ui.interact(button, ui.id().with("panel_close"), egui::Sense::click());
-    let painter = ui.painter();
-    painter.rect_filled(rect, 0.0, skin.header);
-    painter.text(
-        egui::Pos2::new(rect.left() + 8.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        title,
-        egui::FontId::proportional(11.5),
-        skin.text,
-    );
-    if response.hovered() {
-        painter.rect_filled(button, 3.0, skin.button_hover);
-    }
-    let color = if response.hovered() {
-        skin.text
-    } else {
-        skin.text_dim
-    };
-    let c = button.center();
-    let arm = 3.5;
-    painter.line_segment(
-        [
-            egui::Pos2::new(c.x - arm, c.y - arm),
-            egui::Pos2::new(c.x + arm, c.y + arm),
-        ],
-        egui::Stroke::new(1.3, color),
-    );
-    painter.line_segment(
-        [
-            egui::Pos2::new(c.x + arm, c.y - arm),
-            egui::Pos2::new(c.x - arm, c.y + arm),
-        ],
-        egui::Stroke::new(1.3, color),
-    );
-    painter.hline(
-        rect.x_range(),
-        rect.bottom() - 0.5,
-        egui::Stroke::new(1.0, skin.stroke_strong),
-    );
-    response.clicked()
-}
+
 
 /// Horizontal hairline under a top panel (menu bar, tool options).
 pub fn panel_edge_h(ui: &egui::Ui, rect: egui::Rect, skin: Skin) {

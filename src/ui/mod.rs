@@ -1,4 +1,5 @@
 pub mod canvas;
+pub mod dock;
 pub mod colors_panel;
 pub mod dialogs;
 pub mod history_panel;

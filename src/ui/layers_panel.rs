@@ -3,9 +3,8 @@
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, RichText, Sense, Shape, Stroke, Vec2};
 
-use crate::app::{BrushworksApp, Cmd};
+use crate::app::{BrushworksApp, Cmd, DockPanel};
 use crate::document::BlendMode;
-use crate::theme;
 use crate::ui::icons;
 
 pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
@@ -13,7 +12,7 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
     app.ensure_thumbs(ui.ctx());
     let ctx = ui.ctx().clone();
 
-    theme::panel_title(ui, skin, "Layers");
+    crate::ui::dock::title(app, ui, DockPanel::Layers, false);
 
     egui::Frame::NONE
         .inner_margin(egui::Margin {

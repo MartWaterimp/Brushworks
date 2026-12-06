@@ -3,18 +3,14 @@
 
 use eframe::egui::{self, Align2, CornerRadius, FontId, Sense, Stroke, Vec2};
 
-use crate::app::BrushworksApp;
-use crate::theme;
+use crate::app::{BrushworksApp, DockPanel};
 use crate::ui::icons;
 
 const ROW: f32 = 22.0;
 const ICON: f32 = 16.0;
 
 pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
-    let skin = app.skin;
-    if theme::panel_title_closable(ui, skin, "History") {
-        app.show_history = false;
-    }
+    crate::ui::dock::title(app, ui, DockPanel::History, true);
 
     let steps = app.history.steps();
     let position = app.history.position();

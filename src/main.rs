@@ -82,6 +82,10 @@ fn main() -> eframe::Result<()> {
                 app.welcome = false;
                 app.settings_open = true;
             }
+            if std::env::var("BW_SHOT_FLOAT").is_ok() {
+                app.welcome = false;
+                app.float_panel(brushworks::app::DockPanel::Colors, eframe::egui::pos2(360.0, 150.0));
+            }
             app.shot_path = shot.clone();
             Ok(Box::new(app))
         }),
