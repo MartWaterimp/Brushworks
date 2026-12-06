@@ -1411,7 +1411,8 @@ impl eframe::App for BrushworksApp {
                         });
                     }
                     if self.show_history {
-                        theme::dock_window(ui, skin, 226.0, None, |ui| {
+                        let height = (ui.available_height() - 5.0).max(140.0);
+                        theme::dock_window(ui, skin, 226.0, Some(height), |ui| {
                             ui::history_panel::show(self, ui)
                         });
                     }

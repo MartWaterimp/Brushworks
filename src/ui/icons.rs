@@ -128,6 +128,141 @@ pub fn draw_layer_action(p: &Painter, rect: Rect, action: LayerAction, color: Co
     }
 }
 
+/// Icon for a History step, chosen from the action label (Paint.NET shows a
+/// small icon per entry).
+fn history_glyph(label: &str) -> u8 {
+    let l = label.to_ascii_lowercase();
+    if l.contains("new image") || l.contains("open") {
+        0
+    } else if l.contains("layer") {
+        1
+    } else if l.contains("brush") || l.contains("pencil") || l.contains("line") {
+        2
+    } else if l.contains("eraser") {
+        3
+    } else if l.contains("fill") || l.contains("bucket") || l.contains("gradient") {
+        4
+    } else if l.contains("select") || l.contains("wand") || l.contains("lasso") || l.contains("crop") {
+        5
+    } else if l.contains("flip")
+        || l.contains("rotate")
+        || l.contains("resize")
+        || l.contains("canvas")
+        || l.contains("move")
+    {
+        6
+    } else if l.contains("paste") || l.contains("cut") || l.contains("copy") {
+        7
+    } else {
+        8
+    }
+}
+
+pub fn draw_history_icon(p: &Painter, rect: Rect, label: &str, color: Color32, accent: Color32) {
+    let r = rect.shrink(rect.width() * 0.08);
+    let pt = |x: f32, y: f32| Pos2::new(r.left() + x * r.width(), r.top() + y * r.height());
+    let stroke = Stroke::new(1.25, color);
+    match history_glyph(label) {
+        0 => {
+            // Page with a folded corner.
+            p.add(Shape::line(
+                vec![pt(0.15, 0.0), pt(0.68, 0.0), pt(0.9, 0.28), pt(0.9, 1.0), pt(0.15, 1.0), pt(0.15, 0.0)],
+                stroke,
+            ));
+            p.line_segment([pt(0.68, 0.0), pt(0.68, 0.28)], stroke);
+            p.line_segment([pt(0.68, 0.28), pt(0.9, 0.28)], stroke);
+        }
+        1 => {
+            // Two stacked sheets, the rear one tinted.
+            let back = Rect::from_min_max(pt(0.02, 0.3), pt(0.66, 0.98));
+            p.rect_filled(back, 0, accent.gamma_multiply(0.45));
+            p.rect_stroke(back, 0, stroke, egui::StrokeKind::Inside);
+            let front = Rect::from_min_max(pt(0.32, 0.04), pt(0.98, 0.72));
+            p.rect_filled(front, 0, color.gamma_multiply(0.15));
+            p.rect_stroke(front, 0, stroke, egui::StrokeKind::Inside);
+        }
+        2 => {
+            p.line_segment([pt(0.16, 0.9), pt(0.74, 0.2)], Stroke::new(2.0, color));
+            triangle(p, pt(0.8, 0.06), pt(0.96, 0.3), pt(0.66, 0.34), accent);
+        }
+        3 => {
+            p.add(Shape::line(
+                vec![pt(0.35, 0.1), pt(0.95, 0.55), pt(0.62, 0.95), pt(0.05, 0.5), pt(0.35, 0.1)],
+                stroke,
+            ));
+            p.line_segment([pt(0.2, 0.85), pt(0.75, 0.35)], Stroke::new(1.0, color));
+        }
+        4 => {
+            p.add(Shape::line(
+                vec![pt(0.1, 0.3), pt(0.55, 0.15), pt(0.95, 0.45), pt(0.5, 0.85), pt(0.1, 0.6), pt(0.1, 0.3)],
+                stroke,
+            ));
+            p.circle_filled(pt(0.85, 0.05), 1.6, accent);
+        }
+        5 => {
+            dashed_rect(p, Rect::from_min_max(pt(0.05, 0.1), pt(0.95, 0.9)), color, 1.1, 1.6);
+        }
+        6 => {
+            p.line_segment([pt(0.1, 0.35), pt(0.9, 0.35)], stroke);
+            p.line_segment([pt(0.76, 0.18), pt(0.92, 0.35)], stroke);
+            p.line_segment([pt(0.9, 0.65), pt(0.1, 0.65)], Stroke::new(1.1, accent));
+            p.line_segment([pt(0.24, 0.82), pt(0.08, 0.65)], Stroke::new(1.1, accent));
+        }
+        7 => {
+            p.rect_stroke(
+                Rect::from_min_max(pt(0.15, 0.0), pt(0.85, 0.4)),
+                2,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            p.rect_stroke(
+                Rect::from_min_max(pt(0.0, 0.3), pt(0.7, 1.0)),
+                1,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+        }
+        _ => {
+            for (y, knob) in [(0.2, 0.62), (0.52, 0.3), (0.84, 0.7)] {
+                p.line_segment([pt(0.0, y), pt(1.0, y)], Stroke::new(1.0, color));
+                p.circle_filled(pt(knob, y), 1.6, color);
+            }
+        }
+    }
+}
+
+/// Curved Undo/Redo arrow for the History footer.
+pub fn draw_undo_arrow(p: &Painter, rect: Rect, color: Color32, mirrored: bool) {
+    let r = rect.shrink(rect.width() * 0.2);
+    let c = r.center();
+    let radius = r.width() * 0.42;
+    let steps = 24;
+    let mut points = Vec::with_capacity(steps + 1);
+    let start = 0.15 * std::f32::consts::PI;
+    let sweep = 1.55 * std::f32::consts::PI;
+    for i in 0..=steps {
+        let a = start + sweep * (i as f32 / steps as f32);
+        let x = c.x + radius * a.cos();
+        let y = c.y + radius * a.sin();
+        points.push(if mirrored {
+            Pos2::new(2.0 * c.x - x, y)
+        } else {
+            Pos2::new(x, y)
+        });
+    }
+    let head = points[0];
+    p.add(Shape::line(points, Stroke::new(1.3, color)));
+    let tip = r.width() * 0.3;
+    let dir = if mirrored { -1.0 } else { 1.0 };
+    triangle(
+        p,
+        Pos2::new(head.x - dir * tip * 0.2, head.y + tip * 0.35),
+        Pos2::new(head.x + dir * tip, head.y - tip * 0.1),
+        Pos2::new(head.x - dir * tip * 0.15, head.y - tip * 0.55),
+        color,
+    );
+}
+
 pub fn draw_tool_icon(p: &Painter, rect: Rect, tool: Tool, color: Color32, accent: Color32) {
     let r = rect.shrink(rect.width() * 0.22);
     let pt = |x: f32, y: f32| Pos2::new(r.left() + x * r.width(), r.top() + y * r.height());

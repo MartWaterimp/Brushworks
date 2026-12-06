@@ -71,6 +71,8 @@ fn main() -> eframe::Result<()> {
             // panels that are empty on a fresh document (History, chiefly).
             if std::env::var("BW_SHOT_DEMO").is_ok() {
                 app.cmd(&cc.egui_ctx, brushworks::app::Cmd::AddLayer);
+                app.cmd(&cc.egui_ctx, brushworks::app::Cmd::DuplicateLayer);
+                app.cmd(&cc.egui_ctx, brushworks::app::Cmd::SelectAll);
                 app.cmd(&cc.egui_ctx, brushworks::app::Cmd::AddLayer);
             }
             app.shot_path = shot.clone();
