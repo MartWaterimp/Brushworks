@@ -8,6 +8,8 @@ pub mod blend;
 pub mod document;
 pub mod formats;
 pub mod history;
+pub mod keymap;
+pub mod native_menu;
 pub mod ops;
 pub mod paint;
 pub mod selection;

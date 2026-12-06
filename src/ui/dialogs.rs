@@ -424,7 +424,7 @@ fn about(app: &mut BrushworksApp, ctx: &egui::Context) -> bool {
     keep
 }
 
-fn ensure_logo(app: &mut BrushworksApp, ctx: &egui::Context) {
+pub fn ensure_logo(app: &mut BrushworksApp, ctx: &egui::Context) {
     if app.logo.is_some() {
         return;
     }

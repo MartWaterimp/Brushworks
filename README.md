@@ -4,6 +4,8 @@ A true Paint.NET alternative for macOS, written in Rust. Same layout philosophy 
 menu bar, tool strip on the left, tool options above the canvas, Layers and History on
 the right, Colors bottom-left, status bar underneath — with a native macOS look (SF
 system font, system accent colour, light and dark appearance, real menus and panels).
+The macOS menu bar carries the same commands, a start screen offers New, Open and
+Settings on launch, and every shortcut can be rebound in Settings (⌘,).
 
 **v0.1 beta** · build number in the status bar and in About.
 
@@ -28,6 +30,10 @@ system font, system accent colour, light and dark appearance, real menus and pan
 * Files: **.bwp** projects (layered, zlib-compressed), **.pdn** import (Paint.NET
   3.x–5.x including gzip/raw streams and deferred BGRA chunks), and PNG/JPEG/GIF/BMP/
   TIFF/WebP import plus PNG/JPEG/TIFF/BMP/WebP export.
+
+* Settings (⌘,): rebind, clear or reset every keyboard shortcut. Changes are saved
+  to `~/Library/Application Support/Brushworks/keymap.conf` and applied to the menu
+  bar immediately.
 
 Not in this beta: text, recolor and freeform-shape tools; .pdn export; PSD.
 
@@ -72,4 +78,6 @@ src/ops.rs        resize, canvas size, crop, flip, rotate, merge, flatten, thumb
 src/formats/      .bwp, .pdn (+ NRBF reader), raster import/export
 src/ui/           menus, tool options, tool palette, canvas, layers, colours, dialogs
 src/theme.rs      macOS appearance and system font
+src/keymap.rs     shortcuts, their defaults and the saved bindings
+src/native_menu.rs the macOS menu bar (muda)
 ```

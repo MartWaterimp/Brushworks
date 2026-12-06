@@ -3,6 +3,15 @@
 use eframe::egui::{self, RichText};
 
 use crate::app::{BrushworksApp, Cmd};
+use crate::keymap::Action;
+
+/// The shortcut to show next to a menu entry, following the user's keymap.
+fn sc(app: &BrushworksApp, action: Action) -> String {
+    app.keymap
+        .get(action)
+        .map(|binding| binding.text())
+        .unwrap_or_default()
+}
 
 fn item(ui: &mut egui::Ui, app: &mut BrushworksApp, label: &str, shortcut: &str, cmd: Cmd) {
     let text = if shortcut.is_empty() {
@@ -45,14 +54,20 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
 
         ui.menu_button("File", |ui| {
             ui.set_min_width(220.0);
-            item(ui, app, "New…", "⌘N", Cmd::New);
-            item(ui, app, "Open…", "⌘O", Cmd::Open);
+            let new = sc(app, Action::New);
+            let open = sc(app, Action::Open);
+            let save = sc(app, Action::Save);
+            let save_as = sc(app, Action::SaveAs);
+            let export = sc(app, Action::Export);
+            let close = sc(app, Action::Close);
+            item(ui, app, "New…", &new, Cmd::New);
+            item(ui, app, "Open…", &open, Cmd::Open);
             ui.separator();
-            item(ui, app, "Save", "⌘S", Cmd::Save);
-            item(ui, app, "Save As…", "⇧⌘S", Cmd::SaveAs);
-            item(ui, app, "Export…", "⌘E", Cmd::Export);
+            item(ui, app, "Save", &save, Cmd::Save);
+            item(ui, app, "Save As…", &save_as, Cmd::SaveAs);
+            item(ui, app, "Export…", &export, Cmd::Export);
             ui.separator();
-            item(ui, app, "Close", "", Cmd::Close);
+            item(ui, app, "Close", &close, Cmd::Close);
             item(ui, app, "Quit Brushworks", "⌘Q", Cmd::Quit);
         });
 
@@ -68,35 +83,47 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
                 .redo_label()
                 .map(|l| format!("Redo {l}"))
                 .unwrap_or_else(|| "Redo".into());
+            let undo_key = sc(app, Action::Undo);
+            let redo_key = sc(app, Action::Redo);
+            let cut = sc(app, Action::Cut);
+            let copy = sc(app, Action::Copy);
+            let paste = sc(app, Action::Paste);
+            let select_all = sc(app, Action::SelectAll);
+            let deselect = sc(app, Action::Deselect);
+            let invert = sc(app, Action::InvertSelection);
             if app.history.can_undo() {
-                item(ui, app, &undo, "⌘Z", Cmd::Undo);
+                item(ui, app, &undo, &undo_key, Cmd::Undo);
             } else {
-                disabled(ui, &undo, "⌘Z");
+                disabled(ui, &undo, &undo_key);
             }
             if app.history.can_redo() {
-                item(ui, app, &redo, "⇧⌘Z", Cmd::Redo);
+                item(ui, app, &redo, &redo_key, Cmd::Redo);
             } else {
-                disabled(ui, &redo, "⇧⌘Z");
+                disabled(ui, &redo, &redo_key);
             }
             ui.separator();
-            item(ui, app, "Cut", "⌘X", Cmd::Cut);
-            item(ui, app, "Copy", "⌘C", Cmd::Copy);
-            item(ui, app, "Paste", "⌘V", Cmd::Paste);
+            item(ui, app, "Cut", &cut, Cmd::Cut);
+            item(ui, app, "Copy", &copy, Cmd::Copy);
+            item(ui, app, "Paste", &paste, Cmd::Paste);
             ui.separator();
             item(ui, app, "Erase Selection", "⌫", Cmd::EraseSelection);
             item(ui, app, "Fill Selection", "", Cmd::FillSelection);
             ui.separator();
-            item(ui, app, "Select All", "⌘A", Cmd::SelectAll);
-            item(ui, app, "Deselect", "⌘D", Cmd::Deselect);
-            item(ui, app, "Invert Selection", "⌘I", Cmd::InvertSelection);
+            item(ui, app, "Select All", &select_all, Cmd::SelectAll);
+            item(ui, app, "Deselect", &deselect, Cmd::Deselect);
+            item(ui, app, "Invert Selection", &invert, Cmd::InvertSelection);
         });
 
         ui.menu_button("View", |ui| {
             ui.set_min_width(220.0);
-            item(ui, app, "Zoom In", "⌘+", Cmd::ZoomIn);
-            item(ui, app, "Zoom Out", "⌘-", Cmd::ZoomOut);
-            item(ui, app, "Actual Size", "⌘0", Cmd::ActualSize);
-            item(ui, app, "Fit to Window", "⌘9", Cmd::FitWindow);
+            let zoom_in = sc(app, Action::ZoomIn);
+            let zoom_out = sc(app, Action::ZoomOut);
+            let actual = sc(app, Action::ActualSize);
+            let fit = sc(app, Action::FitWindow);
+            item(ui, app, "Zoom In", &zoom_in, Cmd::ZoomIn);
+            item(ui, app, "Zoom Out", &zoom_out, Cmd::ZoomOut);
+            item(ui, app, "Actual Size", &actual, Cmd::ActualSize);
+            item(ui, app, "Fit to Window", &fit, Cmd::FitWindow);
             ui.separator();
             let mut rulers = app.view.rulers;
             if ui.checkbox(&mut rulers, "Show Rulers").changed() {
@@ -142,13 +169,16 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
             item(ui, app, "Rotate 180°", "", Cmd::Rotate180);
             ui.separator();
             item(ui, app, "Crop to Selection", "", Cmd::CropToSelection);
-            item(ui, app, "Flatten", "⇧⌘F", Cmd::Flatten);
+            let flatten = sc(app, Action::Flatten);
+            item(ui, app, "Flatten", &flatten, Cmd::Flatten);
         });
 
         ui.menu_button("Layers", |ui| {
             ui.set_min_width(230.0);
-            item(ui, app, "Add New Layer", "⇧⌘N", Cmd::AddLayer);
-            item(ui, app, "Duplicate Layer", "⇧⌘D", Cmd::DuplicateLayer);
+            let add_layer = sc(app, Action::AddLayer);
+            let duplicate_layer = sc(app, Action::DuplicateLayer);
+            item(ui, app, "Add New Layer", &add_layer, Cmd::AddLayer);
+            item(ui, app, "Duplicate Layer", &duplicate_layer, Cmd::DuplicateLayer);
             item(ui, app, "Delete Layer", "", Cmd::DeleteLayer);
             item(ui, app, "Merge Layer Down", "", Cmd::MergeDown);
             ui.separator();
@@ -192,6 +222,8 @@ pub fn show(app: &mut BrushworksApp, ui: &mut egui::Ui) {
 
         ui.menu_button("Help", |ui| {
             ui.set_min_width(230.0);
+            let settings = sc(app, Action::Settings);
+            item(ui, app, "Settings…", &settings, Cmd::Settings);
             item(ui, app, "Keyboard Shortcuts", "", Cmd::Shortcuts);
             item(ui, app, "Report a Bug…", "", Cmd::ReportBug);
             ui.separator();

@@ -27,7 +27,9 @@ BRUSHWORKS_BUILD="$build" cargo build --release
 APP="dist/Brushworks.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp target/release/brushworks "$APP/Contents/MacOS/brushworks"
+# macOS takes the application menu title from the executable name, so it must be
+# capitalised ("Brushworks", not the cargo target "brushworks").
+cp target/release/brushworks "$APP/Contents/MacOS/Brushworks"
 
 # Icon: render the PNG logo into an .icns.
 ICONSET="dist/AppIcon.iconset"
@@ -49,7 +51,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>Brushworks</string>
     <key>CFBundleDisplayName</key><string>Brushworks</string>
     <key>CFBundleIdentifier</key><string>com.martwaterimp.brushworks</string>
-    <key>CFBundleExecutable</key><string>brushworks</string>
+    <key>CFBundleExecutable</key><string>Brushworks</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>$build</string>
@@ -87,6 +89,8 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $APP (build $build)"
 
 if [ "$INSTALL" = 1 ]; then
+  # Replace rather than merge, so a renamed executable leaves no stale copy behind.
+  rm -rf /Applications/Brushworks.app
   ditto "$APP" /Applications/Brushworks.app
   lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   [ -x "$lsregister" ] && "$lsregister" -f /Applications/Brushworks.app || true

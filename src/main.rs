@@ -75,6 +75,13 @@ fn main() -> eframe::Result<()> {
                 app.cmd(&cc.egui_ctx, brushworks::app::Cmd::SelectAll);
                 app.cmd(&cc.egui_ctx, brushworks::app::Cmd::AddLayer);
             }
+            // The start screen is on by default; captures opt into it or into the
+            // settings window so a plain screenshot shows the editor.
+            app.welcome = std::env::var("BW_SHOT_WELCOME").is_ok();
+            if std::env::var("BW_SHOT_SETTINGS").is_ok() {
+                app.welcome = false;
+                app.settings_open = true;
+            }
             app.shot_path = shot.clone();
             Ok(Box::new(app))
         }),

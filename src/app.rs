@@ -83,6 +83,8 @@ pub enum Cmd {
     About,
     ReportBug,
     Shortcuts,
+    Settings,
+    ToggleHistory,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -257,6 +259,11 @@ pub struct BrushworksApp {
     pub show_colors: bool,
     pub show_layers: bool,
     pub show_history: bool,
+    pub welcome: bool,
+    pub settings_open: bool,
+    pub recording: Option<crate::keymap::Action>,
+    pub keymap: crate::keymap::Keymap,
+    pub native: Option<crate::native_menu::Native>,
     pub palette: Vec<Color32>,
     pub clipboard: Option<Clip>,
     pub clone_anchor: Option<Pos2>,
@@ -277,6 +284,8 @@ pub struct BrushworksApp {
 
 impl BrushworksApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let keymap = crate::keymap::Keymap::load();
+        let native = crate::native_menu::install(&keymap);
         let dark = cc.egui_ctx.style().visuals.dark_mode;
         theme::install_fonts(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, dark);
@@ -304,6 +313,11 @@ impl BrushworksApp {
             show_colors: true,
             show_layers: true,
             show_history: true,
+            welcome: true,
+            settings_open: false,
+            recording: None,
+            keymap,
+            native,
             palette: DEFAULT_PALETTE
                 .iter()
                 .map(|v| {
@@ -946,6 +960,46 @@ impl BrushworksApp {
         }
     }
 
+    /// While a shortcut is being recorded in Settings, take the next key press.
+    fn pump_binding_capture(&mut self, ctx: &egui::Context) {
+        let Some(action) = self.recording else {
+            return;
+        };
+        let captured = ctx.input(|i| {
+            i.events.iter().find_map(|event| match event {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => Some((*key, *modifiers)),
+                _ => None,
+            })
+        });
+        let Some((key, modifiers)) = captured else {
+            return;
+        };
+        self.recording = None;
+        if key == egui::Key::Escape {
+            return;
+        }
+        let binding = crate::keymap::Binding::new(
+            key,
+            modifiers.command,
+            modifiers.shift,
+            modifiers.alt,
+        );
+        self.keymap.set(action, Some(binding));
+        self.keymap.save();
+        self.rebuild_menu();
+        self.status = format!("{} is now {}", action.label(), binding.text());
+    }
+
+    /// Rebuild the system menu bar so it shows the current shortcuts.
+    pub fn rebuild_menu(&mut self) {
+        self.native = crate::native_menu::install(&self.keymap);
+    }
+
     /// Jump to the state after `target` edits, from the History panel.
     pub fn jump_history(&mut self, target: usize) {
         if let Some(snapshot) = self
@@ -1071,6 +1125,12 @@ impl BrushworksApp {
             Cmd::ToggleGrid => self.view.grid = !self.view.grid,
             Cmd::ToggleColors => self.show_colors = !self.show_colors,
             Cmd::ToggleLayers => self.show_layers = !self.show_layers,
+            Cmd::ToggleHistory => self.show_history = !self.show_history,
+            Cmd::Settings => {
+                self.welcome = false;
+                self.settings_open = true;
+                self.recording = None;
+            }
             Cmd::ToggleDark => {
                 let dark = !self.skin.dark;
                 self.skin = theme::skin(dark);
@@ -1195,16 +1255,11 @@ impl BrushworksApp {
                 let _ = std::process::Command::new("open").arg(url).spawn();
                 self.status = "Opened a pre-filled bug report in your browser".into();
             }
-            Cmd::Shortcuts => self.message(
-                "Keyboard shortcuts",
-                "⌘N new · ⌘O open · ⌘S save · ⇧⌘S save as · ⌘E export\n\
-                 ⌘Z undo · ⇧⌘Z redo · ⌘X cut · ⌘C copy · ⌘V paste\n\
-                 ⌘A select all · ⌘D deselect · ⌘I invert selection · ⇧⌘I invert colors\n\
-                 ⌘+ / ⌘- zoom · ⌘0 actual size · ⌘9 fit to window\n\
-                 B brush · P pencil · E eraser · F fill · G gradient · K picker\n\
-                 S select · W magic wand · M move · Z zoom · H pan · L clone stamp\n\
-                 [ / ] brush size · X swap colors · Space drag to pan",
-            ),
+            Cmd::Shortcuts => {
+                self.welcome = false;
+                self.settings_open = true;
+                self.recording = None;
+            }
         }
     }
 
@@ -1226,6 +1281,15 @@ impl BrushworksApp {
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.wants_keyboard_input() {
+            return;
+        }
+        // Recording a binding or editing settings owns the keyboard.
+        if self.recording.is_some() || self.settings_open {
+            return;
+        }
+        // Once the system menu bar is installed, AppKit handles the ⌘ shortcuts
+        // itself, so let it and avoid firing each one twice.
+        if crate::native_menu::active() && ctx.input(|i| i.modifiers.command) {
             return;
         }
         let mut actions: Vec<Cmd> = Vec::new();
@@ -1341,6 +1405,10 @@ impl eframe::App for BrushworksApp {
             self.last_title = title;
         }
 
+        for cmd in crate::native_menu::poll() {
+            self.cmd(ctx, cmd);
+        }
+        self.pump_binding_capture(ctx);
         self.handle_shortcuts(ctx);
         self.pump_screenshot(ctx);
 
@@ -1427,6 +1495,11 @@ impl eframe::App for BrushworksApp {
             .show(ctx, |ui| ui::canvas::show(self, ui));
 
         ui::dialogs::show(self, ctx);
+        if self.welcome && !matches!(self.dialog, Dialog::None) {
+            self.welcome = false;
+        }
+        ui::welcome::show(self, ctx);
+        ui::settings::show(self, ctx);
     }
 }
 

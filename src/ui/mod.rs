@@ -5,6 +5,8 @@ pub mod history_panel;
 pub mod icons;
 pub mod layers_panel;
 pub mod menu;
+pub mod settings;
 pub mod status_bar;
 pub mod toolbar;
 pub mod tools_panel;
+pub mod welcome;
