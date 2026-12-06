@@ -18,6 +18,7 @@ pub fn show(app: &mut BrushworksApp, ctx: &egui::Context) {
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .collapsible(false)
         .resizable(false)
+        .fade_in(false)
         .show(ctx, |ui| {
             ui.set_width(440.0);
             ui.label(
